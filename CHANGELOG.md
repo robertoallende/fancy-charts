@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 - Unreleased
+## 0.3.0 - 29/11/2026
 
 - Added optional `colors` field to simple mode: an ordered list of colors for series, pie slices, funnel stages, sankey nodes, or the heatmap gradient. The chart builder modal shows one color picker per item, plus a Reset button
 - Added optional `height` field (simple and advanced mode): sets this chart's height in pixels, overriding the global default ([#1](https://github.com/robertoallende/fancy-charts/issues/1))
