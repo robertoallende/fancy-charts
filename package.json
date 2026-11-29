@@ -1,6 +1,6 @@
 {
   "name": "fancy-charts",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "Interactive charts inside any note, powered by ECharts.",
   "main": "main.js",
   "scripts": {

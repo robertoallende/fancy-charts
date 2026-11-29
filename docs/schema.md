@@ -20,7 +20,7 @@ There are two modes:
 ````markdown
 ```fancy-charts
 ---
-version: 1
+version: 2
 type: bar
 title: Quarterly Revenue
 xAxis: quarter
@@ -316,4 +316,4 @@ With no `xAxis` or `yAxis` specified, the first column becomes the X axis and al
 - Without the plugin, the block renders as a plain code block — all config and table data remain visible as plain text
 - The markdown table inside a simple-mode block is valid markdown and readable in any text editor or Markdown viewer
 - Removing the plugin leaves all data intact and recoverable
-- The `echarts:` key in advanced mode follows standard YAML 1.1 conventions (as parsed by `js-yaml`)
+- The config section and the `echarts:` key are parsed by a built-in minimal YAML parser. It supports block and flow mappings, block and flow sequences, plain, single-quoted and double-quoted scalars, numbers, booleans, null, and comments. It does **not** support anchors and aliases (`&a`, `*a`), merge keys (`<<:`), explicit tags (`!!str`), or multi-line block scalars (`|`, `>`)

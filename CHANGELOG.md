@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0 - Unreleased
+
+- Fixed the schema docs and `SKILL.md`: the complete example now uses `version: 2`, and the YAML compatibility note describes the built-in parser and its unsupported features (anchors, aliases, merge keys, explicit tags, block scalars) instead of `js-yaml`
+
 ## 0.2.0 - 24/08/2026
 
 - Added optional `legend` field to simple mode: set `legend: false` in the block config to hide the chart legend; the modal exposes this as a "Show legend" checkbox
