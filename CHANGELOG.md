@@ -3,8 +3,11 @@
 ## 0.3.0 - Unreleased
 
 - Added optional `colors` field to simple mode: an ordered list of colors for series, pie slices, funnel stages, sankey nodes, or the heatmap gradient. The chart builder modal shows one color picker per item, plus a Reset button
-- Bumped block format to schema version 3 to reflect the new field
-- Fixed the schema docs and `SKILL.md`: the complete example now uses `version: 2`, and the YAML compatibility note describes the built-in parser and its unsupported features (anchors, aliases, merge keys, explicit tags, block scalars) instead of `js-yaml`
+- Added optional `height` field (simple and advanced mode): sets this chart's height in pixels, overriding the global default ([#1](https://github.com/robertoallende/fancy-charts/issues/1))
+- Added optional `yMin`, `yMax` and `yInterval` fields for bar, line, area and scatter charts: set the Y-axis range and tick spacing without leaving simple mode; `dataMin` / `dataMax` fit the axis to the data ([#1](https://github.com/robertoallende/fancy-charts/issues/1))
+- The chart builder modal has new Height and Y axis range fields
+- Bumped block format to schema version 3 to reflect the new fields
+- Fixed the YAML compatibility note in the schema docs and `SKILL.md`: it now describes the built-in parser and its unsupported features (anchors, aliases, merge keys, explicit tags, block scalars) instead of `js-yaml`
 
 ## 0.2.0 - 24/08/2026
 

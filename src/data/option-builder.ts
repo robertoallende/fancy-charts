@@ -3,7 +3,20 @@ import type { SimpleConfig, TableData } from '../model/chart';
 export function buildOption(config: SimpleConfig, table: TableData): Record<string, unknown> {
 	const option = buildTypeOption(config, table);
 	if (config.colors?.length && config.type !== 'heatmap') option.color = config.colors;
+	if (VALUE_AXIS_TYPES.includes(config.type)) applyAxisBounds(option, config);
 	return option;
+}
+
+const VALUE_AXIS_TYPES: ReadonlyArray<SimpleConfig['type']> = ['bar', 'line', 'area', 'scatter'];
+
+function applyAxisBounds(option: Record<string, unknown>, config: SimpleConfig): void {
+	const bounds: Record<string, unknown> = {};
+	if (config.yMin !== undefined)      bounds.min = config.yMin;
+	if (config.yMax !== undefined)      bounds.max = config.yMax;
+	if (config.yInterval !== undefined) bounds.interval = config.yInterval;
+	if (Object.keys(bounds).length) {
+		option.yAxis = { ...(option.yAxis as Record<string, unknown>), ...bounds };
+	}
 }
 
 function buildTypeOption(config: SimpleConfig, table: TableData): Record<string, unknown> {

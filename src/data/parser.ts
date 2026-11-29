@@ -1,5 +1,5 @@
 import type { ParseResult, SimpleConfig } from '../model/chart';
-import { SUPPORTED_VERSION } from '../model/chart';
+import { SUPPORTED_VERSION, clampHeight } from '../model/chart';
 import { splitSource, parseYaml, detectMode } from './yaml-parser';
 import { parseTable } from './table-parser';
 import { buildOption } from './option-builder';
@@ -62,6 +62,9 @@ function validateSimpleConfig(
 
 	const legend = raw['legend'];
 
+	const bounds = validateAxisBounds(raw);
+	if ('error' in bounds) return bounds;
+
 	let colors: string[] = [];
 	if (raw['colors'] !== undefined) {
 		const result = validateColors(raw['colors']);
@@ -77,7 +80,45 @@ function validateSimpleConfig(
 		...(Array.isArray(yAxis) ? { yAxis: yAxis as string[] } : {}),
 		...(typeof legend === 'boolean' ? { legend } : {}),
 		...(colors.length ? { colors } : {}),
+		...bounds,
 	};
+}
+
+function readHeight(config: Record<string, unknown>): { height?: number } | { error: string } {
+	const raw = config['height'];
+	if (raw === undefined || raw === null) return {};
+	if (typeof raw !== 'number' || isNaN(raw)) return { error: "Field 'height' must be a number of pixels." };
+	return { height: clampHeight(raw) };
+}
+
+type AxisBounds = Pick<SimpleConfig, 'yMin' | 'yMax' | 'yInterval'>;
+
+function validateAxisBounds(raw: Record<string, unknown>): AxisBounds | { error: string } {
+	const isNum = (v: unknown): v is number => typeof v === 'number' && !isNaN(v);
+	const bounds: AxisBounds = {};
+
+	const yMin = raw['yMin'];
+	if (yMin !== undefined) {
+		if (!isNum(yMin) && yMin !== 'dataMin') return { error: "Field 'yMin' must be a number or dataMin." };
+		bounds.yMin = yMin;
+	}
+
+	const yMax = raw['yMax'];
+	if (yMax !== undefined) {
+		if (!isNum(yMax) && yMax !== 'dataMax') return { error: "Field 'yMax' must be a number or dataMax." };
+		bounds.yMax = yMax;
+	}
+
+	const yInterval = raw['yInterval'];
+	if (yInterval !== undefined) {
+		if (!isNum(yInterval) || yInterval <= 0) return { error: "Field 'yInterval' must be a number greater than 0." };
+		bounds.yInterval = yInterval;
+	}
+
+	if (isNum(bounds.yMin) && isNum(bounds.yMax) && bounds.yMin >= bounds.yMax) {
+		return { error: `'yMin' (${bounds.yMin}) must be less than 'yMax' (${bounds.yMax}).` };
+	}
+	return bounds;
 }
 
 export function parse(source: string): ParseResult {
@@ -87,12 +128,15 @@ export function parse(source: string): ParseResult {
 	const config = parseYaml(split.yaml);
 	if ('error' in config) return { ok: false, error: config.error as string };
 
+	const height = readHeight(config);
+	if ('error' in height) return { ok: false, error: height.error };
+
 	const mode = detectMode(config);
 
 	if (mode === 'advanced') {
 		const option = buildAdvancedOption(config);
 		if ('error' in option) return { ok: false, error: option.error as string };
-		return { ok: true, mode: 'advanced', option };
+		return { ok: true, mode: 'advanced', option, ...height };
 	}
 
 	const table = parseTable(split.rest);
@@ -102,5 +146,5 @@ export function parse(source: string): ParseResult {
 	if ('error' in validConfig) return { ok: false, error: validConfig.error };
 
 	const option = buildOption(validConfig, table);
-	return { ok: true, mode: 'simple', option };
+	return { ok: true, mode: 'simple', option, ...height };
 }

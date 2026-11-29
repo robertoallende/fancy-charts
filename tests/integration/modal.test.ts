@@ -39,6 +39,10 @@ const baseState: ModalState = {
 	tableText: '| quarter | sales |\n| --- | --- |\n| Q1 | 120 |',
 	legend: true,
 	colors: [],
+	height: null,
+	yMin: '',
+	yMax: '',
+	yInterval: '',
 };
 
 describe('serializeBlock', () => {
@@ -458,5 +462,96 @@ describe('FancyChartsModal — Reset visibility', () => {
 		swatch.value = '#ff0000';
 		swatch.dispatchEvent(new Event('input'));
 		expect(reset.classList.contains('fc-color-reset-hidden')).toBe(false);
+	});
+});
+
+describe('height in the modal', () => {
+	const strip = (block: string) => block.replace(/^```fancy-charts\n/, '').replace(/\n```$/, '');
+
+	it('omits height when null', () => {
+		expect(serializeBlock(baseState)).not.toContain('height');
+	});
+
+	it('writes and round-trips height', () => {
+		const block = serializeBlock({ ...baseState, height: 600 });
+		expect(block).toContain('height: 600');
+		expect(deserializeBlock(strip(block)).height).toBe(600);
+	});
+
+	it('defaults height to null', () => {
+		expect(deserializeBlock('type: bar\n---\n| a | b |\n| --- | --- |\n| x | 1 |').height).toBeNull();
+	});
+
+	it('the Height input sets and clears the block height', () => {
+		const onConfirm = vi.fn();
+		const modal = new FancyChartsModal({} as never, onConfirm, { ...baseState });
+		modal.onOpen();
+		const input = modal.contentEl.querySelector<HTMLInputElement>('.fc-modal-height')!;
+		expect(input.value).toBe('');
+		input.value = '650';
+		input.dispatchEvent(new Event('input'));
+		modal.contentEl.querySelector<HTMLButtonElement>('.fc-modal-insert')!.click();
+		expect(onConfirm.mock.calls[0][0]).toContain('height: 650');
+
+		input.value = '';
+		input.dispatchEvent(new Event('input'));
+		modal.contentEl.querySelector<HTMLButtonElement>('.fc-modal-insert')!.click();
+		expect(onConfirm.mock.calls[1][0]).not.toContain('height');
+	});
+});
+
+describe('y-axis bounds in the modal', () => {
+	const strip = (block: string) => block.replace(/^```fancy-charts\n/, '').replace(/\n```$/, '');
+
+	it('omits empty bounds', () => {
+		const block = serializeBlock(baseState);
+		expect(block).not.toMatch(/yMin|yMax|yInterval/);
+	});
+
+	it('writes and round-trips numeric and keyword bounds', () => {
+		const block = serializeBlock({ ...baseState, yMin: '90', yMax: 'dataMax', yInterval: '5' });
+		expect(block).toContain('yMin: 90');
+		expect(block).toContain('yMax: dataMax');
+		expect(block).toContain('yInterval: 5');
+		const state = deserializeBlock(strip(block));
+		expect([state.yMin, state.yMax, state.yInterval]).toEqual(['90', 'dataMax', '5']);
+	});
+
+	it('defaults bounds to empty strings', () => {
+		const state = deserializeBlock('type: bar\n---\n| a | b |\n| --- | --- |\n| x | 1 |');
+		expect([state.yMin, state.yMax, state.yInterval]).toEqual(['', '', '']);
+	});
+
+	it('the inputs write bounds into the block', () => {
+		const onConfirm = vi.fn();
+		const modal = new FancyChartsModal({} as never, onConfirm, { ...baseState });
+		modal.onOpen();
+		const set = (cls: string, v: string) => {
+			const inp = modal.contentEl.querySelector<HTMLInputElement>(cls)!;
+			inp.value = v;
+			inp.dispatchEvent(new Event('input'));
+		};
+		set('.fc-modal-ymin', '90');
+		set('.fc-modal-ymax', '145');
+		set('.fc-modal-yinterval', '5');
+		modal.contentEl.querySelector<HTMLButtonElement>('.fc-modal-insert')!.click();
+		const block = onConfirm.mock.calls[0][0] as string;
+		expect(block).toContain('yMin: 90');
+		expect(block).toContain('yMax: 145');
+		expect(block).toContain('yInterval: 5');
+	});
+
+	it('hides the y-axis row for pie and shows it again for line', () => {
+		const modal = new FancyChartsModal({} as never, vi.fn(), { ...baseState });
+		modal.onOpen();
+		const row = () => modal.contentEl.querySelector('.fc-modal-yaxis-field')!;
+		expect(row().classList.contains('fc-modal-field-hidden')).toBe(false);
+		const select = modal.contentEl.querySelector<HTMLSelectElement>('select')!;
+		select.value = 'pie';
+		select.dispatchEvent(new Event('change'));
+		expect(row().classList.contains('fc-modal-field-hidden')).toBe(true);
+		select.value = 'line';
+		select.dispatchEvent(new Event('change'));
+		expect(row().classList.contains('fc-modal-field-hidden')).toBe(false);
 	});
 });

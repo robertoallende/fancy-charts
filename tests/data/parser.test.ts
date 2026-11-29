@@ -213,3 +213,110 @@ ${colorsLine}
 		if (!future.ok) expect(future.error).toContain('version 4');
 	});
 });
+
+describe('parse — height', () => {
+	const simple = (line: string) => `version: 3
+type: bar
+${line}
+---
+| quarter | sales |
+| --- | --- |
+| Q1 | 120 |`;
+
+	it('returns the block height', () => {
+		const result = parse(simple('height: 600'));
+		expect(result.ok && result.height).toBe(600);
+	});
+
+	it('leaves height undefined when omitted', () => {
+		const result = parse(VALID_BAR);
+		expect(result.ok).toBe(true);
+		if (result.ok) expect(result.height).toBeUndefined();
+	});
+
+	it('clamps heights below 100 and above 2000', () => {
+		const low = parse(simple('height: 20'));
+		const high = parse(simple('height: 9000'));
+		expect(low.ok && low.height).toBe(100);
+		expect(high.ok && high.height).toBe(2000);
+	});
+
+	it('rejects a non-number height', () => {
+		const result = parse(simple('height: tall'));
+		expect(result.ok).toBe(false);
+		if (!result.ok) expect(result.error).toBe("Field 'height' must be a number of pixels.");
+	});
+
+	it('reads height in advanced mode without passing it to ECharts', () => {
+		const result = parse(`height: 450\n${VALID_ADVANCED}`);
+		expect(result.ok).toBe(true);
+		if (result.ok) {
+			expect(result.mode).toBe('advanced');
+			expect(result.height).toBe(450);
+			expect(result.option.height).toBeUndefined();
+		}
+	});
+
+	it('rejects a non-number height in advanced mode', () => {
+		const result = parse(`height: big\n${VALID_ADVANCED}`);
+		expect(result.ok).toBe(false);
+	});
+});
+
+describe('parse — y-axis bounds', () => {
+	const block = (lines: string) => `version: 3
+type: line
+${lines}
+---
+| day | value |
+| --- | --- |
+| 1 | 105 |
+| 2 | 138 |`;
+	const yAxisOf = (src: string) => {
+		const r = parse(src);
+		if (!r.ok) throw new Error(r.error);
+		return r.option.yAxis as Record<string, unknown>;
+	};
+	const errorOf = (src: string) => {
+		const r = parse(src);
+		return r.ok ? null : r.error;
+	};
+
+	it('maps yMin, yMax and yInterval to the value axis', () => {
+		expect(yAxisOf(block('yMin: 90\nyMax: 145\nyInterval: 5'))).toEqual({ type: 'value', min: 90, max: 145, interval: 5 });
+	});
+
+	it('accepts dataMin and dataMax', () => {
+		expect(yAxisOf(block('yMin: dataMin\nyMax: dataMax'))).toMatchObject({ min: 'dataMin', max: 'dataMax' });
+	});
+
+	it('accepts decimals and negatives', () => {
+		expect(yAxisOf(block('yMin: -2.5\nyMax: 0.5\nyInterval: 0.25'))).toMatchObject({ min: -2.5, max: 0.5, interval: 0.25 });
+	});
+
+	it('rejects a non-number yMin', () => {
+		expect(errorOf(block('yMin: low'))).toBe("Field 'yMin' must be a number or dataMin.");
+	});
+
+	it('rejects dataMax as yMin', () => {
+		expect(errorOf(block('yMin: dataMax'))).toBe("Field 'yMin' must be a number or dataMin.");
+	});
+
+	it('rejects a non-number yMax', () => {
+		expect(errorOf(block('yMax: high'))).toBe("Field 'yMax' must be a number or dataMax.");
+	});
+
+	it('rejects a zero or negative yInterval', () => {
+		expect(errorOf(block('yInterval: 0'))).toBe("Field 'yInterval' must be a number greater than 0.");
+		expect(errorOf(block('yInterval: -5'))).toBe("Field 'yInterval' must be a number greater than 0.");
+	});
+
+	it('rejects yMin greater than or equal to yMax', () => {
+		expect(errorOf(block('yMin: 150\nyMax: 145'))).toBe("'yMin' (150) must be less than 'yMax' (145).");
+		expect(errorOf(block('yMin: 145\nyMax: 145'))).toBe("'yMin' (145) must be less than 'yMax' (145).");
+	});
+
+	it('does not compare bounds when one is dataMin or dataMax', () => {
+		expect(errorOf(block('yMin: dataMin\nyMax: 10'))).toBeNull();
+	});
+});

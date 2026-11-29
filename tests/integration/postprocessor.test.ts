@@ -99,6 +99,15 @@ describe('FancyChartsRenderChild — default height', () => {
 		expect(chartEl.style.height).toBe('450px');
 	});
 
+	it('uses the block height over defaultHeight', () => {
+		mockParse.mockReturnValue({ ok: true, mode: 'simple', option, height: 600 });
+		const container = document.createElement('div');
+		const child = new FancyChartsRenderChild(container, 'type: bar', 450);
+		child.onload();
+		const chartEl = container.querySelector('.fancy-charts-block') as HTMLElement;
+		expect(chartEl.style.height).toBe('600px');
+	});
+
 	it('uses 300px when no defaultHeight is provided', () => {
 		const container = document.createElement('div');
 		const child = new FancyChartsRenderChild(container, 'type: bar');

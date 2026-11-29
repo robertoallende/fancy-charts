@@ -1,18 +1,16 @@
 import { App, PluginSettingTab, Setting } from 'obsidian';
 import type FancyChartsPlugin from '../../main';
+import { clampHeight, DEFAULT_HEIGHT } from '../model/chart';
+
+export { clampHeight };
 
 export interface FancyChartsSettings {
 	defaultHeight: number;
 }
 
 export const DEFAULT_SETTINGS: FancyChartsSettings = {
-	defaultHeight: 300,
+	defaultHeight: DEFAULT_HEIGHT,
 };
-
-export function clampHeight(value: number): number {
-	if (isNaN(value)) return DEFAULT_SETTINGS.defaultHeight;
-	return Math.min(2000, Math.max(100, value));
-}
 
 export class FancyChartsSettingTab extends PluginSettingTab {
 	constructor(app: App, private plugin: FancyChartsPlugin) {

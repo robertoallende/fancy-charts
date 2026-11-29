@@ -96,6 +96,10 @@ When the top-level key `echarts:` is present, the block is treated as advanced m
 | `yAxis` | no | all other columns | Ordered list of column names to plot as series |
 | `legend` | no | `true` | Whether to show the chart legend. Set to `false` to hide it |
 | `colors` | no | theme palette | Ordered list of colors, one per series, slice, stage or node. See below |
+| `height` | no | plugin setting | Chart height in pixels, 100–2000. Overrides the global default for this block |
+| `yMin` | no | auto | Y-axis minimum: a number, or `dataMin` to fit the data |
+| `yMax` | no | auto | Y-axis maximum: a number, or `dataMax` to fit the data |
+| `yInterval` | no | auto | Spacing between Y-axis ticks; a number greater than 0 |
 
 ### `type`
 
@@ -248,11 +252,66 @@ Each entry is a hex code (`#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`), an `rgb()` /
 
 If the list is shorter than the number of items, it repeats from the start. Omit the key (or use an empty list) to keep the theme palette, which starts with the Obsidian accent color.
 
+### `height`
+
+```yaml
+height: 600
+```
+
+Optional. The height of this chart in pixels. Omit it to use the **Default chart height** from the plugin settings (300 px unless changed). Values below 100 or above 2000 are clamped to that range. Must be a number.
+
+`height` also works in advanced mode, as a top-level key next to `echarts:`.
+
+### `yMin`, `yMax`, `yInterval`
+
+```yaml
+yMin: 90
+yMax: 145
+yInterval: 5
+```
+
+Optional. Control the visible range and tick spacing of the Y axis without changing the data. Useful when values sit in a narrow band far from zero.
+
+| Key | Accepts |
+|-----|---------|
+| `yMin` | a number, or `dataMin` (the smallest value in the data) |
+| `yMax` | a number, or `dataMax` (the largest value in the data) |
+| `yInterval` | a number greater than 0 |
+
+When both `yMin` and `yMax` are numbers, `yMin` must be less than `yMax`. Set any subset of the three; the rest stay automatic.
+
+Applies to: `bar`, `line`, `area`, `scatter`. Ignored by `pie`, `funnel`, `heatmap` and `sankey`.
+
+These are separate keys rather than options under `yAxis`, because `yAxis` already lists the series columns.
+
+### Narrow-range example
+
+````markdown
+```fancy-charts
+---
+version: 3
+type: line
+title: Values in a narrow range
+xAxis: Day
+height: 600
+yMin: 90
+yMax: 145
+yInterval: 5
+---
+| Day | Maximum | Minimum | Average |
+| --- | --- | --- | --- |
+| Day 1 | 112 | 105 | 108 |
+| Day 2 | 125 | 115 | 120 |
+| Day 3 | 138 | 130 | 134 |
+```
+````
+
 ## Config Keys — Advanced Mode
 
 | Key | Required | Description |
 |-----|----------|-------------|
 | `echarts` | yes | A YAML mapping that is passed directly to ECharts as the option object |
+| `height` | no | Chart height in pixels, 100–2000. Same as in simple mode; not passed to ECharts |
 
 ```yaml
 echarts:

@@ -259,3 +259,18 @@
 .fc-color-swatches .fc-color-reset.fc-color-reset-hidden {
   display: none;
 }
+
+/* Y axis range */
+.fc-modal-yaxis-row {
+  display: flex;
+  gap: 6px;
+}
+
+.fc-modal-yaxis-row .fc-modal-input {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.fc-modal-field.fc-modal-field-hidden {
+  display: none;
+}

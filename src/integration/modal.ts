@@ -7,6 +7,7 @@ import { echarts } from '../render/echarts-init';
 import { isDarkMode, readThemeVars } from '../theme/theme-vars';
 import { buildEChartsTheme } from '../theme/theme-builder';
 import { TableEditor } from './table-editor';
+import { MIN_HEIGHT, MAX_HEIGHT } from '../model/chart';
 import { colorItems, displayedColors, toHex, withSwatchChange } from './color-swatches';
 
 export interface ModalState {
@@ -17,6 +18,10 @@ export interface ModalState {
 	tableText: string;
 	legend: boolean;
 	colors: string[];
+	height: number | null;
+	yMin: string;
+	yMax: string;
+	yInterval: string;
 	echartsYaml?: string;
 }
 
@@ -27,6 +32,10 @@ export const DEFAULT_STATE: ModalState = {
 	tableText: '| category | value |\n| --- | --- |\n| A | 10 |\n| B | 20 |',
 	legend: true,
 	colors: [],
+	height: null,
+	yMin: '',
+	yMax: '',
+	yInterval: '',
 };
 
 const SCATTER_TABLE = '| x | y |\n| --- | --- |\n| 1 | 5 |\n| 3 | 8 |\n| 5 | 2 |';
@@ -63,6 +72,11 @@ export function serializeBlock(state: ModalState): string {
 	const yaml: string[] = ['version: 3', `type: ${state.type}`];
 	if (state.title.trim()) yaml.push(`title: ${state.title.trim()}`);
 	if (state.xAxis.trim()) yaml.push(`xAxis: ${state.xAxis.trim()}`);
+	if (state.height) yaml.push(`height: ${state.height}`);
+	for (const key of ['yMin', 'yMax', 'yInterval'] as const) {
+		const value = (state[key] ?? '').trim();
+		if (value) yaml.push(`${key}: ${value}`);
+	}
 	if (!state.legend) yaml.push('legend: false');
 	if (state.colors?.length) yaml.push(`colors: [${state.colors.map(c => JSON.stringify(c)).join(', ')}]`);
 
@@ -97,7 +111,13 @@ export function deserializeBlock(raw: string): ModalState {
 		? rawColors.filter((c): c is string => typeof c === 'string')
 		: [];
 
-	return { type, title, xAxis, tableText, legend, colors };
+	const height = typeof config['height'] === 'number' ? config['height'] : null;
+	const bound = (key: string): string => {
+		const v: unknown = config[key];
+		return typeof v === 'number' || typeof v === 'string' ? String(v) : '';
+	};
+
+	return { type, title, xAxis, tableText, legend, colors, height, yMin: bound('yMin'), yMax: bound('yMax'), yInterval: bound('yInterval') };
 }
 
 export class FancyChartsModal extends Modal {
@@ -113,12 +133,17 @@ export class FancyChartsModal extends Modal {
 	private tableEditor: TableEditor | null = null;
 	private debounceTimer: number | null = null;
 	private colorsEl: HTMLElement | null = null;
+	private yAxisFieldEl: HTMLElement | null = null;
 	private palette: string[] | null = null;
 
 	constructor(app: App, private onConfirm: (block: string) => void, initialState?: ModalState) {
 		super(app);
 		this.state = initialState ? { ...initialState } : { ...DEFAULT_STATE };
 		this.state.colors = [...(this.state.colors ?? [])];
+		this.state.height = this.state.height ?? null;
+		this.state.yMin = this.state.yMin ?? '';
+		this.state.yMax = this.state.yMax ?? '';
+		this.state.yInterval = this.state.yInterval ?? '';
 		this.isAdvancedMode = initialState?.mode === 'advanced';
 		this.advancedYaml = initialState?.echartsYaml ?? DEFAULT_ADVANCED_YAML;
 		this.isEditMode = initialState !== undefined;
@@ -170,6 +195,7 @@ export class FancyChartsModal extends Modal {
 		this.tableEditor = null;
 		this.xAxisInput = null;
 		this.colorsEl = null;
+		this.yAxisFieldEl = null;
 		if (this.formEl) {
 			this.formEl.innerHTML = '';
 			this.renderForm(this.formEl);
@@ -194,6 +220,7 @@ export class FancyChartsModal extends Modal {
 			select.addEventListener('change', () => {
 				const prev = this.state.type;
 				this.state.type = select.value as ModalState['type'];
+				this.refreshYAxisVisibility();
 
 				const prevDefault = TYPE_DEFAULTS[prev] ?? DEFAULT_STATE.tableText;
 				const nextDefault = TYPE_DEFAULTS[this.state.type] ?? DEFAULT_STATE.tableText;
@@ -229,6 +256,40 @@ export class FancyChartsModal extends Modal {
 			});
 		});
 
+		this.renderField(container, 'Height (px)', el => {
+			const inp = el.createEl('input', { cls: ['fc-modal-input', 'fc-modal-height'], type: 'number' });
+			inp.placeholder = 'Default';
+			inp.min = String(MIN_HEIGHT);
+			inp.max = String(MAX_HEIGHT);
+			inp.step = '10';
+			inp.value = this.state.height ? String(this.state.height) : '';
+			inp.addEventListener('input', () => {
+				const n = parseInt(inp.value, 10);
+				this.state.height = isNaN(n) ? null : n;
+				this.schedulePreviewUpdate();
+			});
+		});
+
+		this.yAxisFieldEl = this.renderField(container, 'Y axis range', el => {
+			const row = el.createDiv({ cls: 'fc-modal-yaxis-row' });
+			const inputs: [keyof Pick<ModalState, 'yMin' | 'yMax' | 'yInterval'>, string, string][] = [
+				['yMin', 'fc-modal-ymin', 'Min'],
+				['yMax', 'fc-modal-ymax', 'Max'],
+				['yInterval', 'fc-modal-yinterval', 'Interval'],
+			];
+			for (const [key, cls, placeholder] of inputs) {
+				const inp = row.createEl('input', { cls: ['fc-modal-input', cls], type: 'text' });
+				inp.placeholder = placeholder;
+				inp.value = this.state[key];
+				inp.addEventListener('input', () => {
+					this.state[key] = inp.value;
+					this.schedulePreviewUpdate();
+				});
+			}
+		});
+		this.yAxisFieldEl.classList.add('fc-modal-yaxis-field');
+		this.refreshYAxisVisibility();
+
 		this.renderField(container, 'Show legend', el => {
 			const cb = el.createEl('input', { cls: 'fc-modal-input', type: 'checkbox' });
 			cb.checked = this.state.legend;
@@ -251,6 +312,11 @@ export class FancyChartsModal extends Modal {
 				this.schedulePreviewUpdate();
 			});
 		});
+	}
+
+	private refreshYAxisVisibility(): void {
+		const hasValueAxis = ['bar', 'line', 'area', 'scatter'].includes(this.state.type);
+		this.yAxisFieldEl?.classList.toggle('fc-modal-field-hidden', !hasValueAxis);
 	}
 
 	private themePalette(): string[] {
@@ -388,10 +454,11 @@ export class FancyChartsModal extends Modal {
 		}
 	}
 
-	private renderField(container: HTMLElement, label: string, render: (el: HTMLElement) => void): void {
+	private renderField(container: HTMLElement, label: string, render: (el: HTMLElement) => void): HTMLElement {
 		const wrap = container.createDiv({ cls: 'fc-modal-field' });
 		wrap.createEl('label', { cls: 'fc-modal-label', text: label });
 		render(wrap);
+		return wrap;
 	}
 
 	onClose(): void {
@@ -406,6 +473,7 @@ export class FancyChartsModal extends Modal {
 		this.contentEl.empty();
 		this.xAxisInput = null;
 		this.colorsEl = null;
+		this.yAxisFieldEl = null;
 		this.formEl = null;
 		this.previewChartEl = null;
 		this.previewErrorEl = null;

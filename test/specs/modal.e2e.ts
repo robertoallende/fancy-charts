@@ -127,13 +127,21 @@ describe('Modal preview — chart type switching', function () {
         await clickModeBtn('Simple');
         await selectChartType('pie');
 
-        const numericAxisLabels = await browser.execute(() => {
+        const countNumericLabels = () => browser.execute(() => {
             const texts = Array.from(
                 document.querySelectorAll('.fc-modal-preview-chart svg text'),
             ) as SVGTextElement[];
             return texts.filter(t => /^\d+$/.test((t.textContent ?? '').trim())).length;
         });
 
-        expect(numericAxisLabels).toBe(0);
+        // Wait for the debounced re-render instead of relying on a fixed pause:
+        // under load (e.g. a cold Obsidian start) 600ms is not always enough.
+        // With the original merge bug the axis labels never disappear, so this still fails.
+        await browser.waitUntil(async () => (await countNumericLabels()) === 0, {
+            timeout: 3000,
+            interval: 100,
+        }).catch(() => undefined);
+
+        expect(await countNumericLabels()).toBe(0);
     });
 });

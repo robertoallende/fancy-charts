@@ -376,3 +376,38 @@ describe('buildOption — colors', () => {
 		expect((option.visualMap as Record<string, unknown>).inRange).toBeUndefined();
 	});
 });
+
+describe('buildOption — y-axis bounds', () => {
+	const bounds = { yMin: 90, yMax: 145, yInterval: 5 };
+	const threeCol: TableData = { headers: ['x', 'y', 'value'], rows: [['A', 'B', '1'], ['B', 'C', '5']] };
+
+	it.each(['bar', 'line', 'area'] as const)('applies bounds to the value axis for %s', (type) => {
+		const option = buildOption({ type, ...bounds } as SimpleConfig, basicTable);
+		expect(option.yAxis).toMatchObject({ type: 'value', min: 90, max: 145, interval: 5 });
+	});
+
+	it('keeps scale: true for scatter and applies bounds', () => {
+		const option = buildOption({ type: 'scatter', ...bounds } as SimpleConfig, basicTable);
+		expect(option.yAxis).toEqual({ type: 'value', scale: true, min: 90, max: 145, interval: 5 });
+	});
+
+	it('applies only the keys that are set', () => {
+		const option = buildOption({ type: 'bar', yMin: 'dataMin' } as SimpleConfig, basicTable);
+		expect(option.yAxis).toEqual({ type: 'value', min: 'dataMin' });
+	});
+
+	it('leaves the heatmap category axis unchanged', () => {
+		const option = buildOption({ type: 'heatmap', ...bounds } as SimpleConfig, threeCol);
+		expect(option.yAxis).toEqual({ type: 'category', data: ['B', 'C'] });
+	});
+
+	it.each(['pie', 'funnel'] as const)('adds no axis for %s', (type) => {
+		const option = buildOption({ type, ...bounds } as SimpleConfig, basicTable);
+		expect(option.yAxis).toBeUndefined();
+	});
+
+	it('adds no axis for sankey', () => {
+		const option = buildOption({ type: 'sankey', ...bounds } as SimpleConfig, threeCol);
+		expect(option.yAxis).toBeUndefined();
+	});
+});

@@ -31,7 +31,7 @@ export class FancyChartsRenderChild extends MarkdownRenderChild {
 			this.renderError(result.error);
 		} else {
 			this.chartEl = this.containerEl.createDiv({ cls: 'fancy-charts-block' });
-			this.chartEl.style.height = `${this.defaultHeight}px`;
+			this.chartEl.style.height = `${result.height ?? this.defaultHeight}px`;
 			this.initChart(result.option);
 
 			this.resizeObserver = new ResizeObserver(() => this.renderer?.resize());

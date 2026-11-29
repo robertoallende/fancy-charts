@@ -127,6 +127,37 @@ describe('Chart render pipeline', function () {
         });
     });
 
+    describe('per-chart height and y-axis bounds', function () {
+        before(async function () {
+            await openInPreview('layout-chart.md');
+        });
+
+        it('uses the block height instead of the default', async function () {
+            const block = await $('.fancy-charts-block');
+            await block.waitForExist({ timeout: 5000 });
+            const height = await browser.execute(() =>
+                (document.querySelector('.fancy-charts-block') as HTMLElement | null)?.style.height ?? '',
+            );
+            expect(height).toBe('600px');
+        });
+
+        it('draws the y axis from yMin to yMax', async function () {
+            const svg = await $('.fancy-charts-block svg');
+            await svg.waitForExist({ timeout: 5000 });
+            const labels = await browser.execute(() =>
+                Array.from(document.querySelectorAll('.fancy-charts-block svg text'))
+                    .map(el => (el.textContent ?? '').trim())
+                    .filter(text => /^\d+$/.test(text))
+                    .map(Number),
+            );
+            expect(labels).toContain(90);
+            expect(labels).toContain(145);
+            expect(labels).not.toContain(0);
+            expect(Math.min(...labels)).toBe(90);
+            expect(Math.max(...labels)).toBe(145);
+        });
+    });
+
     describe('advanced (ECharts passthrough) chart', function () {
         before(async function () {
             await openInPreview('advanced-chart.md');
