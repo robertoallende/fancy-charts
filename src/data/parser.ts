@@ -8,6 +8,25 @@ import { buildAdvancedOption } from './sanitizer';
 const VALID_TYPES = ['bar', 'line', 'pie', 'scatter', 'area', 'funnel', 'heatmap', 'sankey'] as const;
 const VALID_TYPES_STR = VALID_TYPES.join(', ');
 
+const COLOR_PATTERN = /^(#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|rgba|hsl|hsla)\([^()]*\)|[a-z]+)$/i;
+
+function validateColors(raw: unknown): string[] | { error: string } {
+	if (!Array.isArray(raw)) return { error: "Field 'colors' must be a list of colors." };
+	const colors: string[] = [];
+	for (let i = 0; i < raw.length; i++) {
+		const entry: unknown = raw[i];
+		if (entry === null || entry === undefined || entry === '') {
+			return { error: `Color ${i + 1} is empty. Hex colors must be quoted, e.g. "#e4572e".` };
+		}
+		const value = String(entry).trim();
+		if (!COLOR_PATTERN.test(value)) {
+			return { error: `Invalid color '${value}'. Use a hex code like "#e4572e", rgb(), hsl(), or a CSS color name.` };
+		}
+		colors.push(value);
+	}
+	return colors;
+}
+
 function validateSimpleConfig(
 	raw: Record<string, unknown>,
 	headers: string[],
@@ -43,6 +62,13 @@ function validateSimpleConfig(
 
 	const legend = raw['legend'];
 
+	let colors: string[] = [];
+	if (raw['colors'] !== undefined) {
+		const result = validateColors(raw['colors']);
+		if ('error' in result) return result;
+		colors = result;
+	}
+
 	return {
 		version,
 		type: type as SimpleConfig['type'],
@@ -50,6 +76,7 @@ function validateSimpleConfig(
 		...(typeof xAxis === 'string' ? { xAxis } : {}),
 		...(Array.isArray(yAxis) ? { yAxis: yAxis as string[] } : {}),
 		...(typeof legend === 'boolean' ? { legend } : {}),
+		...(colors.length ? { colors } : {}),
 	};
 }
 

@@ -345,3 +345,34 @@ describe('buildOption — sankey', () => {
 		expect((option.title as Record<string, unknown>).text).toBe('Flow');
 	});
 });
+
+describe('buildOption — colors', () => {
+	const colors = ['#e4572e', '#29335c'];
+	const threeCol: TableData = { headers: ['x', 'y', 'value'], rows: [['A', 'B', '1'], ['B', 'C', '5']] };
+
+	it.each(['bar', 'line', 'area', 'scatter', 'pie', 'funnel'] as const)('sets option.color for %s', (type) => {
+		const option = buildOption({ type, colors } as SimpleConfig, basicTable);
+		expect(option.color).toEqual(colors);
+	});
+
+	it('sets option.color for sankey', () => {
+		const option = buildOption({ type: 'sankey', colors } as SimpleConfig, threeCol);
+		expect(option.color).toEqual(colors);
+	});
+
+	it('uses colors as the heatmap gradient instead of the palette', () => {
+		const option = buildOption({ type: 'heatmap', colors } as SimpleConfig, threeCol);
+		expect(option.color).toBeUndefined();
+		expect((option.visualMap as { inRange: { color: string[] } }).inRange.color).toEqual(colors);
+	});
+
+	it.each(['bar', 'line', 'area', 'scatter', 'pie', 'funnel', 'sankey'] as const)('leaves option.color unset for %s without colors', (type) => {
+		const option = buildOption({ type } as SimpleConfig, type === 'sankey' ? threeCol : basicTable);
+		expect(option.color).toBeUndefined();
+	});
+
+	it('leaves the heatmap gradient unset without colors', () => {
+		const option = buildOption({ type: 'heatmap' } as SimpleConfig, threeCol);
+		expect((option.visualMap as Record<string, unknown>).inRange).toBeUndefined();
+	});
+});

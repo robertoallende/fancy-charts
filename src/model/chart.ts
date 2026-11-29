@@ -1,4 +1,4 @@
-export const SUPPORTED_VERSION = 2;
+export const SUPPORTED_VERSION = 3;
 
 export type ChartMode = 'simple' | 'advanced';
 
@@ -14,6 +14,7 @@ export interface SimpleConfig {
 	xAxis?: string;
 	yAxis?: string[];
 	legend?: boolean;
+	colors?: string[];
 }
 
 export type AdvancedConfig = Record<string, unknown>;

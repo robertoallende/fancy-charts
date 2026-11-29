@@ -1,4 +1,4 @@
-# Fancy Charts Block Schema — Version 2
+# Fancy Charts Block Schema — Version 3
 
 A self-contained specification for the markdown-based chart format. Any app that reads files following this schema will produce compatible charts.
 
@@ -20,7 +20,7 @@ There are two modes:
 ````markdown
 ```fancy-charts
 ---
-version: 2
+version: 3
 type: bar
 title: Quarterly Revenue
 xAxis: quarter
@@ -95,6 +95,7 @@ When the top-level key `echarts:` is present, the block is treated as advanced m
 | `xAxis` | no | first column | Column name to use as the category / X axis |
 | `yAxis` | no | all other columns | Ordered list of column names to plot as series |
 | `legend` | no | `true` | Whether to show the chart legend. Set to `false` to hide it |
+| `colors` | no | theme palette | Ordered list of colors, one per series, slice, stage or node. See below |
 
 ### `type`
 
@@ -225,6 +226,27 @@ legend: false
 Optional. Controls whether the chart legend is rendered. Omitting the key or setting it to `true` shows the legend (default behaviour). Setting it to `false` hides it.
 
 Applies to: `bar`, `line`, `pie`, `area`, `funnel`. Has no effect on `scatter`, `heatmap`, and `sankey`, which do not render a legend.
+
+### `colors`
+
+```yaml
+colors: ["#e4572e", "#29335c", teal]
+```
+
+Optional. An ordered list of colors that replaces the theme palette. Entry *n* colors item *n*:
+
+| Type | What each entry colors |
+|------|------------------------|
+| `bar`, `line`, `area`, `scatter` | one series (`yAxis` column), in order |
+| `pie`, `funnel` | one slice / stage (table row), in order |
+| `sankey` | one node, in order of first appearance in the table |
+| `heatmap` | the colour gradient, from lowest to highest value |
+
+Each entry is a hex code (`#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`), an `rgb()` / `rgba()` / `hsl()` / `hsla()` value, or a CSS color name.
+
+**Quote hex codes.** In YAML, `#` after a space starts a comment, so `- #e4572e` is read as an empty entry and the chart shows an error. Write `"#e4572e"`, or use a flow list: `colors: ["#e4572e", "#29335c"]`.
+
+If the list is shorter than the number of items, it repeats from the start. Omit the key (or use an empty list) to keep the theme palette, which starts with the Obsidian accent color.
 
 ## Config Keys — Advanced Mode
 

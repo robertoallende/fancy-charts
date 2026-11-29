@@ -109,6 +109,24 @@ describe('Chart render pipeline', function () {
         });
     });
 
+    describe('custom colors', function () {
+        before(async function () {
+            await openInPreview('colors-chart.md');
+        });
+
+        it('fills series with the configured colors', async function () {
+            const svg = await $('.fancy-charts-block svg');
+            await svg.waitForExist({ timeout: 5000 });
+            const fills = await browser.execute(() =>
+                Array.from(document.querySelectorAll('.fancy-charts-block svg [fill]'))
+                    .map(el => (el.getAttribute('fill') ?? '').toLowerCase().replace(/\s/g, '')),
+            );
+            const has = (hex: string, rgb: string) => fills.includes(hex) || fills.includes(rgb);
+            expect(has('#e4572e', 'rgb(228,87,46)')).toBe(true);
+            expect(has('#29335c', 'rgb(41,51,92)')).toBe(true);
+        });
+    });
+
     describe('advanced (ECharts passthrough) chart', function () {
         before(async function () {
             await openInPreview('advanced-chart.md');

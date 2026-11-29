@@ -2,6 +2,8 @@
 
 ## 0.3.0 - Unreleased
 
+- Added optional `colors` field to simple mode: an ordered list of colors for series, pie slices, funnel stages, sankey nodes, or the heatmap gradient. The chart builder modal shows one color picker per item, plus a Reset button
+- Bumped block format to schema version 3 to reflect the new field
 - Fixed the schema docs and `SKILL.md`: the complete example now uses `version: 2`, and the YAML compatibility note describes the built-in parser and its unsupported features (anchors, aliases, merge keys, explicit tags, block scalars) instead of `js-yaml`
 
 ## 0.2.0 - 24/08/2026

@@ -7,6 +7,7 @@ import { echarts } from '../render/echarts-init';
 import { isDarkMode, readThemeVars } from '../theme/theme-vars';
 import { buildEChartsTheme } from '../theme/theme-builder';
 import { TableEditor } from './table-editor';
+import { colorItems, displayedColors, toHex, withSwatchChange } from './color-swatches';
 
 export interface ModalState {
 	mode?: 'simple' | 'advanced';
@@ -15,6 +16,7 @@ export interface ModalState {
 	xAxis: string;
 	tableText: string;
 	legend: boolean;
+	colors: string[];
 	echartsYaml?: string;
 }
 
@@ -24,6 +26,7 @@ export const DEFAULT_STATE: ModalState = {
 	xAxis: '',
 	tableText: '| category | value |\n| --- | --- |\n| A | 10 |\n| B | 20 |',
 	legend: true,
+	colors: [],
 };
 
 const SCATTER_TABLE = '| x | y |\n| --- | --- |\n| 1 | 5 |\n| 3 | 8 |\n| 5 | 2 |';
@@ -57,10 +60,11 @@ const THEME_DARK  = 'fancy-charts-dark';
 const DEBOUNCE_MS = 300;
 
 export function serializeBlock(state: ModalState): string {
-	const yaml: string[] = ['version: 2', `type: ${state.type}`];
+	const yaml: string[] = ['version: 3', `type: ${state.type}`];
 	if (state.title.trim()) yaml.push(`title: ${state.title.trim()}`);
 	if (state.xAxis.trim()) yaml.push(`xAxis: ${state.xAxis.trim()}`);
 	if (!state.legend) yaml.push('legend: false');
+	if (state.colors?.length) yaml.push(`colors: [${state.colors.map(c => JSON.stringify(c)).join(', ')}]`);
 
 	const inner = ['---', ...yaml, '---', state.tableText.trim()].join('\n');
 	return `\`\`\`fancy-charts\n${inner}\n\`\`\``;
@@ -88,8 +92,12 @@ export function deserializeBlock(raw: string): ModalState {
 	const xAxis = typeof config['xAxis'] === 'string' ? config['xAxis'] : '';
 	const tableText = split.rest.trim() || DEFAULT_STATE.tableText;
 	const legend = config['legend'] === false ? false : true;
+	const rawColors: unknown = config['colors'];
+	const colors = Array.isArray(rawColors)
+		? rawColors.filter((c): c is string => typeof c === 'string')
+		: [];
 
-	return { type, title, xAxis, tableText, legend };
+	return { type, title, xAxis, tableText, legend, colors };
 }
 
 export class FancyChartsModal extends Modal {
@@ -104,10 +112,13 @@ export class FancyChartsModal extends Modal {
 	private renderer: ChartRenderer | null = null;
 	private tableEditor: TableEditor | null = null;
 	private debounceTimer: number | null = null;
+	private colorsEl: HTMLElement | null = null;
+	private palette: string[] | null = null;
 
 	constructor(app: App, private onConfirm: (block: string) => void, initialState?: ModalState) {
 		super(app);
 		this.state = initialState ? { ...initialState } : { ...DEFAULT_STATE };
+		this.state.colors = [...(this.state.colors ?? [])];
 		this.isAdvancedMode = initialState?.mode === 'advanced';
 		this.advancedYaml = initialState?.echartsYaml ?? DEFAULT_ADVANCED_YAML;
 		this.isEditMode = initialState !== undefined;
@@ -158,6 +169,7 @@ export class FancyChartsModal extends Modal {
 		this.tableEditor?.destroy();
 		this.tableEditor = null;
 		this.xAxisInput = null;
+		this.colorsEl = null;
 		if (this.formEl) {
 			this.formEl.innerHTML = '';
 			this.renderForm(this.formEl);
@@ -188,6 +200,8 @@ export class FancyChartsModal extends Modal {
 				if (prevDefault !== nextDefault && this.state.tableText === prevDefault) {
 					this.state.tableText = nextDefault;
 					this.refreshForm();
+				} else {
+					this.renderColorSwatches();
 				}
 
 				this.schedulePreviewUpdate();
@@ -210,6 +224,7 @@ export class FancyChartsModal extends Modal {
 			this.xAxisInput.value = this.state.xAxis;
 			this.xAxisInput.addEventListener('input', () => {
 				this.state.xAxis = this.xAxisInput!.value;
+				this.renderColorSwatches();
 				this.schedulePreviewUpdate();
 			});
 		});
@@ -223,12 +238,59 @@ export class FancyChartsModal extends Modal {
 			});
 		});
 
+		this.renderField(container, 'Colors', el => {
+			this.colorsEl = el.createDiv({ cls: 'fc-color-swatches' });
+			this.renderColorSwatches();
+		});
+
 		this.renderField(container, 'Data table', el => {
 			this.tableEditor = new TableEditor(el, this.state.tableText, (markdown) => {
 				this.state.tableText = markdown;
 				this.autoDetectXAxis(markdown);
+				this.renderColorSwatches();
 				this.schedulePreviewUpdate();
 			});
+		});
+	}
+
+	private themePalette(): string[] {
+		if (!this.palette) {
+			const color = buildEChartsTheme(readThemeVars())?.color;
+			this.palette = Array.isArray(color) ? color.filter((c): c is string => typeof c === 'string') : [];
+		}
+		return this.palette;
+	}
+
+	private renderColorSwatches(): void {
+		const el = this.colorsEl;
+		if (!el) return;
+		el.empty();
+
+		const { type, tableText, xAxis } = this.state;
+		const items = colorItems(type, tableText, xAxis);
+		const shown = displayedColors(items, this.state.colors, this.themePalette(), type);
+
+		items.forEach((item, i) => {
+			const swatch = el.createEl('label', { cls: 'fc-color-swatch' });
+			const input = swatch.createEl('input', { type: 'color' });
+			input.value = toHex(shown[i]) ?? '#000000';
+			input.title = shown[i];
+			swatch.createSpan({ cls: 'fc-color-swatch-label', text: item });
+			input.addEventListener('input', () => {
+				this.state.colors = withSwatchChange(items, this.state.colors, this.themePalette(), type, i, input.value);
+				input.title = input.value;
+				reset.classList.remove('fc-color-reset-hidden');
+				this.schedulePreviewUpdate();
+			});
+		});
+
+		const reset = el.createEl('button', { cls: 'fc-color-reset', text: 'Reset' });
+		reset.classList.toggle('fc-color-reset-hidden', this.state.colors.length === 0);
+		reset.addEventListener('click', (e) => {
+			e.preventDefault();
+			this.state.colors = [];
+			this.renderColorSwatches();
+			this.schedulePreviewUpdate();
 		});
 	}
 
@@ -343,6 +405,7 @@ export class FancyChartsModal extends Modal {
 		this.tableEditor = null;
 		this.contentEl.empty();
 		this.xAxisInput = null;
+		this.colorsEl = null;
 		this.formEl = null;
 		this.previewChartEl = null;
 		this.previewErrorEl = null;

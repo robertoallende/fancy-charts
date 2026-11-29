@@ -145,3 +145,71 @@ describe('parse — advanced mode', () => {
 		expect(result.ok).toBe(false);
 	});
 });
+
+describe('parse — colors', () => {
+	const block = (colorsLine: string) => `version: 3
+type: bar
+${colorsLine}
+---
+| quarter | sales | profit |
+| --- | --- | --- |
+| Q1 | 120 | 30 |`;
+
+	it('accepts a list of hex, rgb, hsl and named colors', () => {
+		const result = parse(block('colors: ["#e4572e", "#abc", "rgb(10, 20, 30)", "hsla(200, 50%, 40%, 0.5)", teal]'));
+		expect(result.ok).toBe(true);
+		if (result.ok) {
+			expect(result.option.color).toEqual(['#e4572e', '#abc', 'rgb(10, 20, 30)', 'hsla(200, 50%, 40%, 0.5)', 'teal']);
+		}
+	});
+
+	it('accepts a block-style list of quoted hex colors', () => {
+		const result = parse(block('colors:\n  - "#e4572e"\n  - "#29335c"'));
+		expect(result.ok).toBe(true);
+		if (result.ok) expect(result.option.color).toEqual(['#e4572e', '#29335c']);
+	});
+
+	it('rejects a non-list value', () => {
+		const result = parse(block('colors: red'));
+		expect(result.ok).toBe(false);
+		if (!result.ok) expect(result.error).toBe("Field 'colors' must be a list of colors.");
+	});
+
+	it('explains the quoting rule when an unquoted hex was read as a comment', () => {
+		const result = parse(block('colors:\n  - red\n  - #29335c'));
+		expect(result.ok).toBe(false);
+		if (!result.ok) expect(result.error).toBe('Color 2 is empty. Hex colors must be quoted, e.g. "#e4572e".');
+	});
+
+	it('rejects an invalid color string', () => {
+		const result = parse(block('colors: ["#e4572e", "not a color"]'));
+		expect(result.ok).toBe(false);
+		if (!result.ok) {
+			expect(result.error).toBe(`Invalid color 'not a color'. Use a hex code like "#e4572e", rgb(), hsl(), or a CSS color name.`);
+		}
+	});
+
+	it('rejects a malformed hex code', () => {
+		const result = parse(block('colors: ["#12345"]'));
+		expect(result.ok).toBe(false);
+	});
+
+	it('ignores an empty list', () => {
+		const result = parse(block('colors: []'));
+		expect(result.ok).toBe(true);
+		if (result.ok) expect(result.option.color).toBeUndefined();
+	});
+
+	it('does not set a palette when colors is omitted', () => {
+		const result = parse(VALID_BAR);
+		expect(result.ok).toBe(true);
+		if (result.ok) expect(result.option.color).toBeUndefined();
+	});
+
+	it('accepts version 3 and rejects version 4', () => {
+		expect(parse(block('colors: [red]')).ok).toBe(true);
+		const future = parse(block('colors: [red]').replace('version: 3', 'version: 4'));
+		expect(future.ok).toBe(false);
+		if (!future.ok) expect(future.error).toContain('version 4');
+	});
+});

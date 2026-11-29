@@ -37,6 +37,8 @@ const baseState: ModalState = {
 	title: 'Sales',
 	xAxis: 'quarter',
 	tableText: '| quarter | sales |\n| --- | --- |\n| Q1 | 120 |',
+	legend: true,
+	colors: [],
 };
 
 describe('serializeBlock', () => {
@@ -361,5 +363,100 @@ describe('FancyChartsModal — pre-fill from initialState', () => {
 		insertBtn.click();
 		expect(onConfirm.mock.calls[0][0]).toContain('type: pie');
 		expect(onConfirm.mock.calls[0][0]).toContain('title: Revenue Breakdown');
+	});
+});
+
+describe('serializeBlock / deserializeBlock — colors', () => {
+	it('writes version 3', () => {
+		expect(serializeBlock(baseState)).toContain('version: 3');
+	});
+
+	it('omits colors when the list is empty', () => {
+		expect(serializeBlock(baseState)).not.toContain('colors');
+	});
+
+	it('writes a quoted colors list', () => {
+		const block = serializeBlock({ ...baseState, colors: ['#e4572e', 'teal'] });
+		expect(block).toContain('colors: ["#e4572e", "teal"]');
+	});
+
+	it('round-trips colors', () => {
+		const block = serializeBlock({ ...baseState, colors: ['#e4572e', '#29335c'] });
+		const inner = block.replace(/^```fancy-charts\n/, '').replace(/\n```$/, '');
+		expect(deserializeBlock(inner).colors).toEqual(['#e4572e', '#29335c']);
+	});
+
+	it('defaults colors to an empty list', () => {
+		expect(deserializeBlock('type: bar\n---\n| a | b |\n| --- | --- |\n| x | 1 |').colors).toEqual([]);
+	});
+});
+
+describe('FancyChartsModal — color swatches', () => {
+	const state: ModalState = {
+		type: 'bar', title: '', xAxis: 'quarter', legend: true, colors: [],
+		tableText: '| quarter | revenue | costs |\n| --- | --- | --- |\n| Q1 | 1 | 2 |',
+	};
+
+	function open(initial: ModalState, onConfirm = vi.fn()) {
+		const modal = new FancyChartsModal({} as never, onConfirm, initial);
+		modal.onOpen();
+		return { modal, onConfirm, el: modal.contentEl };
+	}
+
+	const swatches = (el: HTMLElement) => Array.from(el.querySelectorAll<HTMLInputElement>('.fc-color-swatch input[type="color"]'));
+	const insert = (el: HTMLElement) => el.querySelector<HTMLButtonElement>('.fc-modal-insert')!.click();
+
+	it('renders one labeled swatch per series', () => {
+		const { el } = open(state);
+		expect(swatches(el)).toHaveLength(2);
+		const labels = Array.from(el.querySelectorAll('.fc-color-swatch-label')).map(l => l.textContent);
+		expect(labels).toEqual(['revenue', 'costs']);
+	});
+
+	it('shows existing colors in the swatches', () => {
+		const { el } = open({ ...state, colors: ['#e4572e', '#29335c'] });
+		expect(swatches(el).map(s => s.value)).toEqual(['#e4572e', '#29335c']);
+	});
+
+	it('changing one swatch writes the full list', () => {
+		const { el, onConfirm } = open(state);
+		const second = swatches(el)[1];
+		second.value = '#ff0000';
+		second.dispatchEvent(new Event('input'));
+		insert(el);
+		const block = onConfirm.mock.calls[0][0] as string;
+		expect(block).toMatch(/colors: \["#[0-9a-f]{6}", "#ff0000"\]/);
+	});
+
+	it('Reset removes the colors key', () => {
+		const { el, onConfirm } = open({ ...state, colors: ['#e4572e', '#29335c'] });
+		el.querySelector<HTMLButtonElement>('.fc-color-reset')!.click();
+		insert(el);
+		expect(onConfirm.mock.calls[0][0]).not.toContain('colors');
+	});
+
+	it('rebuilds swatches when the chart type changes', () => {
+		const { el } = open({ ...state, type: 'bar' });
+		const select = el.querySelector<HTMLSelectElement>('select')!;
+		select.value = 'heatmap';
+		select.dispatchEvent(new Event('change'));
+		const labels = Array.from(el.querySelectorAll('.fc-color-swatch-label')).map(l => l.textContent);
+		expect(labels).toEqual(['Low', 'High']);
+	});
+});
+
+describe('FancyChartsModal — Reset visibility', () => {
+	it('hides Reset until a color is set, then shows it after a swatch change', () => {
+		const modal = new FancyChartsModal({} as never, vi.fn(), {
+			type: 'bar', title: '', xAxis: '', legend: true, colors: [],
+			tableText: '| quarter | revenue |\n| --- | --- |\n| Q1 | 1 |',
+		});
+		modal.onOpen();
+		const reset = modal.contentEl.querySelector('.fc-color-reset')!;
+		expect(reset.classList.contains('fc-color-reset-hidden')).toBe(true);
+		const swatch = modal.contentEl.querySelector<HTMLInputElement>('.fc-color-swatch input')!;
+		swatch.value = '#ff0000';
+		swatch.dispatchEvent(new Event('input'));
+		expect(reset.classList.contains('fc-color-reset-hidden')).toBe(false);
 	});
 });

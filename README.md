@@ -19,6 +19,7 @@ I really missed a modern chart plugin in Obsidian that would allow me to have se
 - **Chart builder modal** — insert or edit charts through a form with a live preview; no hand-editing the block unless you want to
 - **Human-readable format** — the data is a standard Markdown table; legible in any text editor, even without the plugin installed
 - **Dark and light mode** — follows Obsidian's active theme automatically
+- **Custom colors** — set a `colors:` list in the block, or pick a color per series from the chart builder
 
 ## Installation
 

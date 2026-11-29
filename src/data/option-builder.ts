@@ -1,6 +1,12 @@
 import type { SimpleConfig, TableData } from '../model/chart';
 
 export function buildOption(config: SimpleConfig, table: TableData): Record<string, unknown> {
+	const option = buildTypeOption(config, table);
+	if (config.colors?.length && config.type !== 'heatmap') option.color = config.colors;
+	return option;
+}
+
+function buildTypeOption(config: SimpleConfig, table: TableData): Record<string, unknown> {
 	const { type } = config;
 	if (type === 'pie')     return buildPieOption(config, table);
 	if (type === 'scatter') return buildScatterOption(config, table);
@@ -163,7 +169,10 @@ function buildHeatmapOption(config: SimpleConfig, table: TableData): Record<stri
 		grid: { bottom: 80 },
 		xAxis: { type: 'category', data: xValues },
 		yAxis: { type: 'category', data: yValues },
-		visualMap: { min, max, calculable: true, orient: 'horizontal', bottom: 10 },
+		visualMap: {
+			min, max, calculable: true, orient: 'horizontal', bottom: 10,
+			...(config.colors?.length ? { inRange: { color: config.colors } } : {}),
+		},
 		series: [{
 			type: 'heatmap',
 			data,
